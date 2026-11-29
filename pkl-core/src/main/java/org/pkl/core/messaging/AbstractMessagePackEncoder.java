@@ -46,10 +46,19 @@ public abstract class AbstractMessagePackEncoder implements MessageEncoder {
     // Without this lock their writes interleave, corrupting the MessagePack
     // stream.  See JvmServerTest "concurrent encoding" for a regression test.
     synchronized (packer) {
-      packer.packArrayHeader(2);
-      packer.packInt(msg.type().getCode());
-      encodeMessage(msg);
-      packer.flush();
+      try {
+        packer.packArrayHeader(2);
+        packer.packInt(msg.type().getCode());
+        encodeMessage(msg);
+        packer.flush();
+      } catch (Throwable t) {
+        try {
+          packer.clear();
+        } catch (Throwable ignored) {
+          // Ignore cleanup errors so the original failure is preserved.
+        }
+        throw t;
+      }
     }
   }
 

@@ -27,6 +27,7 @@ public final class TraceNode extends ExpressionNode {
   @Child private ExpressionNode valueNode;
 
   private static final int MAX_RENDERER_LENGTH = 1000000;
+  private static volatile int stackHeadroomDepth = 48;
 
   private final VmValueRenderer compactRenderer = VmValueRenderer.singleLine(MAX_RENDERER_LENGTH);
   private final VmValueRenderer prettyRenderer = VmValueRenderer.multiLine(Integer.MAX_VALUE);
@@ -58,7 +59,19 @@ public final class TraceNode extends ExpressionNode {
                 + "\n";
           }
         };
+    // Ensure enough stack headroom before invoking the logger so StackOverflowError does not
+    // interrupt PrintStream or MessagePacker mid-write and corrupt their internal buffers.
+    if (probeStack(stackHeadroomDepth) < 0) {
+      throw new AssertionError();
+    }
     context.getLogger().trace(message, VmUtils.createStackFrame(sourceSection, null));
+  }
+
+  private static long probeStack(int depth) {
+    if (depth <= 0) {
+      return 0;
+    }
+    return depth + probeStack(depth - 1);
   }
 
   private static String addIndent(String s, String indent) {

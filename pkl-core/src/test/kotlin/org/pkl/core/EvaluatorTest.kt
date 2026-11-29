@@ -278,6 +278,28 @@ class EvaluatorTest {
   }
 
   @Test
+  fun `stack overflow inside trace`() {
+    val evaluator =
+      with(EvaluatorBuilder.preconfigured()) {
+        logger = Loggers.stream(java.io.PrintStream(java.io.OutputStream.nullOutputStream()))
+        build()
+      }
+    val e =
+      assertThrows<PklException> {
+        evaluator.evaluate(
+          text(
+            """
+            function f(n) = trace(n) + f(n)
+            x = f(1)
+            """
+              .trimIndent()
+          )
+        )
+      }
+    assertThat(e.message).contains("A stack overflow occurred.")
+  }
+
+  @Test
   fun `cannot import module located outside root dir`(@TempDir tempDir: Path) {
     val evaluator =
       with(EvaluatorBuilder.preconfigured()) {
